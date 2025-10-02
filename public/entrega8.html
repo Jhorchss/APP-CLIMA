@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Clima en Tiempo Real</title>
+    <style>
+       /* Estilos generales de la página*/
+body {
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(to bottom, #e0f7fa, #ffffff);
+    color: #333;
+    padding: 2em;
+    text-align: center;
+}
+
+h1 {
+    font-size: 2em;
+    color: #00796b;
+}
+
+#info-clima, #alerta {
+    margin-top: 20px;
+    padding: 1em;
+    border-radius: 8px;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+    display: inline-block;
+    background: white;
+}
+
+#info-clima p {
+    margin: 0.5em 0;
+    font-size: 1.1em;
+}
+
+#alerta {
+    color: white;
+    background-color: #e53935;
+    font-weight: bold;
+    display: none;
+}
+    </style>
+</head>
+<body>
+    <!--En este apartado, nos permite mostrar los datos en la página, además de permitir poner estilos-->
+    <h1>🌤️ Clima Actual</h1>
+    <div id="info-clima">Cargando datos...</div>
+    <div id="alerta"></div>
+
+    <script>
+        // guardamos en variables la llave, info del clima y como se manejara el alert, porque las necesito para dar otras funciones y hacerlo más dinámico.
+        const apiKey = "feb19ecd63ed7cbb34ed5a30f9be31fb"; 
+        const climaDiv = document.getElementById("info-clima");
+        const alertaDiv = document.getElementById("alerta");
+
+        // Guardar datos en localStorage y sessionStorage
+        function guardarEnLocalStorage(ciudad, datos) {
+            localStorage.setItem("ultimaCiudad", ciudad);
+            sessionStorage.setItem("climaActual", JSON.stringify(datos));
+        }
+
+        // Mostrar datos del clima
+        function mostrarClima(data) {
+            const nombreCiudad = data.name;
+            const temperatura = data.main.temp;
+            const descripcion = data.weather[0].description;
+        //Mostrará los datos en el div de nuestra página
+            climaDiv.innerHTML = `
+                <p>📍 Ciudad: ${nombreCiudad}</p>
+                <p>🌡️ Temperatura: ${temperatura}°C</p>
+                <p>📝 Descripción: ${descripcion}</p>
+            `;
+
+            guardarEnLocalStorage(nombreCiudad, data);
+        }
+        //la función del clima es en donde pondremos nuestra API, así como tambien manejaremos los posibles errores.
+       function obtenerClima(lat, lon) {
+    const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&units=metric&lang=es&appid=${apiKey}`; // en mi maquina solo soporta la versión 2.5
+    fetch(url)
+        .then(res => {
+            if (!res.ok) {
+                throw new Error(`HTTP error! status: ${res.status}`);
+            }
+            return res.json();
+        })
+        .then(data => mostrarClima(data))
+        .catch(error => {
+            climaDiv.innerHTML = "❌ Error al obtener el clima.";
+            console.error(error);
+        });
+}
+
+     // Obtener ubicación del usuario, pidiendo su latitud y longitud, tambien en caso de no obtenerla que nos maneje el error
+        function detectarUbicacion() {
+            if ("geolocation" in navigator) {
+                navigator.geolocation.getCurrentPosition(
+                    position => {
+                        const lat = position.coords.latitude;
+                        const lon = position.coords.longitude;
+                        obtenerClima(lat, lon);
+                    },
+                    error => {
+                        climaDiv.textContent = "❌ No se pudo obtener la ubicación.";
+                        console.error(error);
+                    }
+                );
+            } else {
+                climaDiv.textContent = "❌ Geolocalización no soportada por este navegador."; // y por otro lado si la maquina no soporta la APi aparecerá esto
+            }
+        }
+
+        // --- WebSocket: recibir alertas simuladas ---
+        const socket = new WebSocket("ws://localhost:3000"); // usamos el puerto 3000 porque es el que me funciona 
+        socket.onmessage = (event) => {
+            alertaDiv.textContent = event.data;
+        }; // y usamos una función flecha para obtener los datos dentro del alert
+
+        socket.onopen = () => {
+            console.log("✅ Conectado al WebSocket del servidor.");
+        }; // nos permite saber si ya está conectado al WebSocket
+
+        socket.onerror = (error) => {
+            console.error("❌ Error en WebSocket:", error);
+        }; // Esto nos permite saber que no se conecto correctamente el WebSocket
+
+        // Para iniciar, llamamos a la función de localización
+        detectarUbicacion();
+    </script>
+</body>
+</html> 
+
